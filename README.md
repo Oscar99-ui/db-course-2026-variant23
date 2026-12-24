@@ -61,7 +61,7 @@
 
 ## Как запустить
 
-### Вариант А: Docker (рекомендуется)
+### Вариант А: Docker 
 
 ```bash
 docker compose up -d
@@ -144,21 +144,6 @@ SELECT tracking_number, recipient_name, recipient_phone FROM v_courier_shipments
 RESET ROLE;
 ```
 
-## Публикация на GitHub (чек-лист сдачи)
-
-Файлы проекта готовы как содержимое репозитория. Остаются два ручных шага студента:
-
-1. Создать публичный репозиторий, например `db-course-2025-variant23`, и запушить эту папку:
-
-   ```bash
-   cd variant23_courier        # папка с файлами этой работы
-   git init
-   git add .
-   git commit -m "Вариант 23 — Курьерская служба (ОПБД, PostgreSQL 17)"
-   git branch -M main
-   git remote add origin https://github.com/<ваш_логин>/db-course-2025-variant23.git
-   git push -u origin main
-   ```
 
 2. Добавить ссылку на репозиторий в общую таблицу выбора задания.
 
