@@ -1,0 +1,222 @@
+@startuml
+title Вариант 23 — Курьерская служба\nERD продакшн-схемы (PostgreSQL, 14 таблиц)\nЮрин Г. Д., группа РПО 25/5
+
+skinparam entity {
+  BackgroundColor #FEFECE
+  BorderColor #8B8000
+  ArrowColor #8B8000
+}
+
+entity "cities\nГорода" as cities {
+  * city_id <<PK>> bigint
+  --
+  * city_name <<UK>> text
+  region text
+  country text
+}
+
+entity "branches\nФилиалы" as branches {
+  * branch_id <<PK>> bigint
+  --
+  * branch_name <<UK>> text
+  * city_id <<FK>> bigint
+  address text
+  phone text
+  opened_on date
+}
+
+entity "addresses\nАдреса" as addresses {
+  * address_id <<PK>> bigint
+  --
+  * city_id <<FK>> bigint
+  * street text
+  * house text
+  apartment text
+  postal_code text
+  full_address text "GENERATED"
+}
+
+entity "sender_clients\nКлиенты-отправители" as sender_clients {
+  * client_id <<PK>> bigint
+  --
+  * full_name text
+  * phone <<UK>> text
+  email <<UK>> text
+  passport_series text
+  passport_number text
+  discount_percent numeric
+  created_at timestamptz
+}
+
+entity "recipients\nПолучатели" as recipients {
+  * recipient_id <<PK>> bigint
+  --
+  * full_name text
+  * phone text
+  email text
+  default_city_id <<FK>> bigint
+  notes text
+}
+
+entity "couriers\nКурьеры" as couriers {
+  * courier_id <<PK>> bigint
+  --
+  * full_name text
+  * phone <<UK>> text
+  email <<UK>> text
+  * branch_id <<FK>> bigint
+  vehicle_type text
+  is_active boolean
+  hired_at date
+}
+
+entity "routes\nМаршруты" as routes {
+  * route_id <<PK>> bigint
+  --
+  * from_city_id <<FK,UK>> bigint
+  * to_city_id <<FK,UK>> bigint
+  * distance_km numeric
+  * estimated_hours numeric
+  is_active boolean
+}
+
+entity "tariffs\nТарифы" as tariffs {
+  * tariff_id <<PK>> bigint
+  --
+  * tariff_name <<UK>> text
+  * from_city_id <<FK>> bigint
+  * to_city_id <<FK>> bigint
+  * min_weight_kg numeric
+  * max_weight_kg numeric
+  * base_price_rub numeric
+  * price_per_kg_rub numeric
+  currency char(3)
+  is_active boolean
+}
+
+entity "shipment_statuses\nСтатусы (справочник)" as shipment_statuses {
+  * status_id <<PK>> smallint
+  --
+  * status_code <<UK>> text
+  * status_name <<UK>> text
+  * is_final boolean
+}
+
+entity "shipments\nОтправления" as shipments {
+  * shipment_id <<PK>> bigint
+  --
+  * tracking_number <<UK>> text
+  * sender_client_id <<FK>> bigint
+  * recipient_id <<FK>> bigint
+  sender_address_id <<FK>> bigint
+  * recipient_address_id <<FK>> bigint
+  * branch_from_id <<FK>> bigint
+  branch_to_id <<FK>> bigint
+  courier_id <<FK>> bigint
+  route_id <<FK>> bigint
+  tariff_id <<FK>> bigint
+  * current_status_id <<FK>> smallint
+  * weight_kg numeric
+  declared_value_rub numeric
+  * price_rub numeric
+  * payment_method text
+  * created_at timestamptz
+  accepted_at timestamptz
+  delivered_at timestamptz
+  returned_at timestamptz
+  promised_by_at timestamptz
+  client_notes text
+}
+
+entity "shipment_status_history\nИстория статусов (журнал)" as shipment_status_history {
+  * history_id <<PK>> bigint
+  --
+  * shipment_id <<FK>> bigint
+  * status_id <<FK>> smallint
+  changed_by_courier_id <<FK>> bigint
+  branch_id <<FK>> bigint
+  location_city_id <<FK>> bigint
+  comment text
+  * changed_at timestamptz
+}
+
+entity "payments\nОплаты" as payments {
+  * payment_id <<PK>> bigint
+  --
+  * shipment_id <<FK>> bigint
+  payer_client_id <<FK>> bigint
+  * amount_rub numeric
+  * payment_method text
+  * payment_status text
+  external_receipt_no <<UK>> text
+  paid_at timestamptz
+  * created_at timestamptz
+}
+
+entity "fines\nШтрафы" as fines {
+  * fine_id <<PK>> bigint
+  --
+  courier_id <<FK>> bigint
+  shipment_id <<FK>> bigint
+  * fine_reason text
+  * amount_rub numeric
+  * issued_at timestamptz
+  paid_at timestamptz
+}
+
+entity "returns\nВозвраты" as returns {
+  * return_id <<PK>> bigint
+  --
+  * shipment_id <<FK,UK>> bigint
+  * return_reason text
+  * return_cost_rub numeric
+  * return_status text
+  * initiated_at timestamptz
+  completed_at timestamptz
+}
+
+cities ||--o{ branches : "city_id"
+cities ||--o{ addresses : "city_id"
+cities ||--o{ recipients : "default_city_id"
+cities ||--o{ routes : "from_city_id"
+cities ||--o{ routes : "to_city_id"
+cities ||--o{ tariffs : "from_city_id"
+cities ||--o{ tariffs : "to_city_id"
+cities ||--o{ shipment_status_history : "location_city_id"
+
+branches ||--o{ couriers : "branch_id"
+branches ||--o{ shipments : "branch_from_id"
+branches ||--o{ shipments : "branch_to_id"
+branches ||--o{ shipment_status_history : "branch_id"
+
+sender_clients ||--o{ shipments : "sender_client_id"
+sender_clients ||--o{ payments : "payer_client_id"
+
+recipients ||--o{ shipments : "recipient_id"
+
+addresses ||--o{ shipments : "sender_address_id"
+addresses ||--o{ shipments : "recipient_address_id"
+
+couriers ||--o{ shipments : "courier_id"
+couriers ||--o{ shipment_status_history : "changed_by_courier_id"
+couriers ||--o{ fines : "courier_id"
+
+routes ||--o{ shipments : "route_id"
+tariffs ||--o{ shipments : "tariff_id"
+
+shipment_statuses ||--o{ shipments : "current_status_id"
+shipment_statuses ||--o{ shipment_status_history : "status_id"
+
+shipments ||--o{ shipment_status_history : "shipment_id"
+shipments ||--o{ payments : "shipment_id"
+shipments ||--o{ fines : "shipment_id"
+shipments ||--o| returns : "shipment_id"
+
+note bottom of shipments
+  Задание 4 добавляет:
+  tracking_number_normalized (GENERATED + UNIQUE-индекс),
+  updated_at (+ триггер), v_public_tracking,
+  mv_avg_delivery_by_cities.
+end note
+
+@enduml
